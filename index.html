@@ -17,20 +17,13 @@
 }
 *{box-sizing:border-box}
 body{
-  margin:0;
-  background:var(--bg);
-  font-family:Cairo,sans-serif;
-  color:#253247;
+  margin:0;background:var(--bg);
+  font-family:Cairo,sans-serif;color:#253247;
 }
 header{
-  background:var(--navy);
-  color:white;
-  padding:22px 7%;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  flex-wrap:wrap;
-  gap:12px;
+  background:var(--navy);color:white;padding:22px 7%;
+  display:flex;justify-content:space-between;
+  align-items:center;flex-wrap:wrap;gap:12px;
 }
 .logo{font-size:23px;font-weight:800}
 .logo span{color:var(--gold)}
@@ -45,60 +38,37 @@ main{max-width:1000px;margin:35px auto;padding:0 18px}
   gap:20px;
 }
 .card{
-  background:white;
-  padding:25px;
-  border-radius:17px;
-  box-shadow:0 5px 25px #172b4d0c;
-  border:1px solid #e9edf3;
+  background:white;padding:25px;border-radius:17px;
+  box-shadow:0 5px 25px #172b4d0c;border:1px solid #e9edf3;
 }
 .card h2{font-size:20px;color:var(--navy);margin:0 0 18px}
 input,select,textarea{
-  width:100%;
-  padding:13px;
-  margin:7px 0 13px;
-  border:1px solid #dce2eb;
-  border-radius:9px;
-  font:inherit;
-  background:#fff;
+  width:100%;padding:13px;margin:7px 0 13px;
+  border:1px solid #dce2eb;border-radius:9px;
+  font:inherit;background:#fff;
 }
 textarea{min-height:125px;resize:vertical}
 label{font-size:14px;font-weight:700}
 button{
-  border:0;
-  border-radius:9px;
-  padding:12px 20px;
-  font:inherit;
-  font-weight:700;
-  cursor:pointer;
+  border:0;border-radius:9px;padding:12px 20px;
+  font:inherit;font-weight:700;cursor:pointer;
 }
 .primary{background:var(--navy);color:white;width:100%}
 .primary:hover{background:#203b60}
 .secondary{background:#edf1f7;color:var(--navy)}
 .hidden{display:none!important}
 .notice{
-  padding:12px;
-  border-radius:9px;
-  background:#f1f5f9;
-  color:#42536b;
-  margin:12px 0;
-  font-size:14px;
+  padding:12px;border-radius:9px;background:#f1f5f9;
+  color:#42536b;margin:12px 0;font-size:14px;
 }
 .status{font-size:14px;color:var(--muted);margin-top:12px}
 .item{
-  border:1px solid #e5eaf1;
-  border-radius:12px;
-  padding:15px;
-  margin:12px 0;
-  background:#fff;
+  border:1px solid #e5eaf1;border-radius:12px;
+  padding:15px;margin:12px 0;background:#fff;
 }
 .item p{white-space:pre-wrap;line-height:1.8}
 .item textarea{margin-bottom:8px}
-.tag{
-  font-size:12px;
-  background:#eef2f8;
-  padding:4px 9px;
-  border-radius:20px;
-}
+.tag{font-size:12px;background:#eef2f8;padding:4px 9px;border-radius:20px}
 footer{text-align:center;padding:25px;color:#8290a3;font-size:13px}
 </style>
 </head>
@@ -201,7 +171,7 @@ footer{text-align:center;padding:25px;color:#8290a3;font-size:13px}
 
 <script>
 
-// إعدادات Firebase الخاصة بمشروعك
+// إعدادات Firebase
 const firebaseConfig = {
   apiKey: "AIzaSyB3A-xupdCnvgC_uQbPdsDW_LZ1txoNJh4",
   authDomain: "ask-me-27-b70c9.firebaseapp.com",
@@ -211,13 +181,13 @@ const firebaseConfig = {
   appId: "1:920334761312:web:bf2274d97730150f8ab205"
 };
 
-// التطبيق الأساسي مخصص لجلسة الطالب
+// التطبيق الأساسي: الطالب
 firebase.initializeApp(firebaseConfig);
 
 const studentAuth = firebase.auth();
 const studentDb = firebase.firestore();
 
-// تطبيق ثانوي مستقل مخصص لجلسة المعلم
+// التطبيق الثانوي: المعلم
 const teacherApp = firebase.initializeApp(firebaseConfig, "teacherApp");
 
 const teacherAuth = teacherApp.auth();
@@ -233,43 +203,81 @@ function teacherMessage(message){
   $("teacherStatus").textContent = message;
 }
 
-// ===================================
-// أولًا: جلسة الطالب المستقلة
-// ===================================
+// =======================================
+// 1- انتظار استعادة جلسة الطالب من Firebase
+// =======================================
 
-async function startStudentSession(){
+const studentAuthReady = new Promise((resolve, reject) => {
 
-  try{
+  let unsubscribe = null;
 
-    // إذا كان الحساب القديم حساب معلم،
-    // نحرر التطبيق الأساسي ليصبح خاصًا بالطالب.
-    if(studentAuth.currentUser &&
-       !studentAuth.currentUser.isAnonymous){
+  unsubscribe = studentAuth.onAuthStateChanged(
+    user => {
+      if(unsubscribe) unsubscribe();
+      resolve(user);
+    },
+    error => {
+      if(unsubscribe) unsubscribe();
+      reject(error);
+    }
+  );
 
+});
+
+// نستخدم وعدًا واحدًا لمنع إنشاء جلسات متزامنة
+let studentSessionPromise = null;
+
+function startStudentSession(){
+
+  if(studentSessionPromise){
+    return studentSessionPromise;
+  }
+
+  studentSessionPromise = (async () => {
+
+    // لا نتحقق من currentUser قبل انتهاء استعادة الجلسة
+    await studentAuthReady;
+
+    let user = studentAuth.currentUser;
+
+    // إذا كانت الجلسة القديمة غير مجهولة، نفصلها
+    if(user && !user.isAnonymous){
       await studentAuth.signOut();
+      user = null;
     }
 
-    // لا ننشئ جلسة جديدة إذا كانت جلسة الطالب موجودة.
-    if(!studentAuth.currentUser){
-      await studentAuth.signInAnonymously();
+    // إنشاء جلسة طالب فقط إذا لم توجد جلسة مجهولة
+    if(!user){
+      const credential = await studentAuth.signInAnonymously();
+      user = credential.user;
+    }
+
+    if(!user || !user.isAnonymous){
+      throw new Error("لم يتم تأكيد هوية الطالب.");
     }
 
     studentMessage("جلسة الطالب جاهزة.");
-    return studentAuth.currentUser;
 
-  }catch(error){
+    return user;
+
+  })().catch(error => {
+
+    studentSessionPromise = null;
 
     studentMessage("تعذر تشغيل جلسة الطالب: " + error.message);
+
     throw error;
-  }
+  });
+
+  return studentSessionPromise;
 }
 
-// تشغيل جلسة الطالب عند فتح الموقع
-startStudentSession();
+// تشغيل الجلسة عند فتح الموقع
+startStudentSession().catch(() => {});
 
-// ===================================
-// ثانيًا: إرسال سؤال الطالب
-// ===================================
+// =======================================
+// 2- إرسال سؤال الطالب
+// =======================================
 
 $("sendQuestion").onclick = async () => {
 
@@ -282,13 +290,13 @@ $("sendQuestion").onclick = async () => {
     return;
   }
 
+  const button = $("sendQuestion");
+  button.disabled = true;
+
   try{
 
-    let user = studentAuth.currentUser;
-
-    if(!user || !user.isAnonymous){
-      user = await startStudentSession();
-    }
+    // ننتظر الجلسة دائمًا
+    const user = await startStudentSession();
 
     await studentDb.collection("questions").add({
 
@@ -313,30 +321,35 @@ $("sendQuestion").onclick = async () => {
   }catch(error){
 
     studentMessage("تعذر الإرسال: " + error.message);
+
+  }finally{
+
+    button.disabled = false;
   }
 };
 
-// ===================================
-// ثالثًا: متابعة أسئلة الطالب
-// ===================================
+// =======================================
+// 3- عرض أسئلة الطالب وإجاباته
+// =======================================
 
 $("showMyQuestions").onclick = async () => {
 
-  const user = studentAuth.currentUser;
+  const button = $("showMyQuestions");
+  button.disabled = true;
 
-  if(!user || !user.isAnonymous){
-    $("myQuestions").textContent = "جلسة الطالب غير جاهزة.";
-    return;
-  }
+  const container = $("myQuestions");
+  container.textContent = "جارٍ استعادة جلسة الطالب وتحميل الأسئلة...";
 
   try{
+
+    // أهم تعديل: انتظار الجلسة بدل فحص currentUser مباشرة
+    const user = await startStudentSession();
 
     const snap = await studentDb
       .collection("questions")
       .where("studentUid","==",user.uid)
       .get();
 
-    const container = $("myQuestions");
     container.innerHTML = "";
 
     if(snap.empty){
@@ -352,13 +365,12 @@ $("showMyQuestions").onclick = async () => {
       div.className = "item";
 
       const title = document.createElement("strong");
-      title.textContent = q.subject + " — " + q.className;
+      title.textContent = (q.subject || "") + " — " + (q.className || "");
 
       const question = document.createElement("p");
-      question.textContent = q.question;
+      question.textContent = q.question || "";
 
       const answer = document.createElement("p");
-
       answer.textContent = q.answer
         ? "إجابة المعلم: " + q.answer
         : "السؤال قيد المراجعة.";
@@ -369,31 +381,35 @@ $("showMyQuestions").onclick = async () => {
 
   }catch(error){
 
-    $("myQuestions").textContent =
-      "تعذر عرض الأسئلة: " + error.message;
+    container.textContent = "تعذر عرض الأسئلة: " + error.message;
+
+  }finally{
+
+    button.disabled = false;
   }
 };
 
-// ===================================
-// رابعًا: عرض الإجابات المنشورة
-// ===================================
+// =======================================
+// 4- عرض الإجابات المنشورة
+// =======================================
 
 $("showPublicAnswers").onclick = async () => {
 
+  const button = $("showPublicAnswers");
+  button.disabled = true;
+
+  const container = $("publicAnswers");
+  container.textContent = "جارٍ تحميل الأسئلة المنشورة...";
+
   try{
 
-    if(!studentAuth.currentUser ||
-       !studentAuth.currentUser.isAnonymous){
-
-      await startStudentSession();
-    }
+    await startStudentSession();
 
     const snap = await studentDb
       .collection("publicAnswers")
       .orderBy("createdAt","desc")
       .get();
 
-    const container = $("publicAnswers");
     container.innerHTML = "";
 
     if(snap.empty){
@@ -415,10 +431,10 @@ $("showPublicAnswers").onclick = async () => {
       lesson.textContent = data.lesson || "";
 
       const question = document.createElement("p");
-      question.textContent = "السؤال: " + data.question;
+      question.textContent = "السؤال: " + (data.question || "");
 
       const answer = document.createElement("p");
-      answer.textContent = "الإجابة: " + data.answer;
+      answer.textContent = "الإجابة: " + (data.answer || "");
 
       div.append(title,lesson,question,answer);
       container.appendChild(div);
@@ -426,16 +442,22 @@ $("showPublicAnswers").onclick = async () => {
 
   }catch(error){
 
-    $("publicAnswers").textContent =
-      "تعذر عرض المكتبة: " + error.message;
+    container.textContent = "تعذر عرض المكتبة: " + error.message;
+
+  }finally{
+
+    button.disabled = false;
   }
 };
 
-// ===================================
-// خامسًا: تسجيل دخول المعلم
-// ===================================
+// =======================================
+// 5- دخول المعلم
+// =======================================
 
 $("teacherSignIn").onclick = async () => {
+
+  const button = $("teacherSignIn");
+  button.disabled = true;
 
   try{
 
@@ -447,7 +469,7 @@ $("teacherSignIn").onclick = async () => {
       return;
     }
 
-    // تسجيل المعلم في التطبيق الثانوي فقط
+    // الدخول في التطبيق الثانوي فقط
     await teacherAuth.signInWithEmailAndPassword(email,password);
 
     $("teacherLogin").classList.add("hidden");
@@ -460,12 +482,16 @@ $("teacherSignIn").onclick = async () => {
   }catch(error){
 
     teacherMessage("تعذر تسجيل الدخول. راجع البريد وكلمة المرور.");
+
+  }finally{
+
+    button.disabled = false;
   }
 };
 
-// ===================================
-// سادسًا: تحميل أسئلة المعلم
-// ===================================
+// =======================================
+// 6- تحميل أسئلة المعلم
+// =======================================
 
 async function loadTeacherQuestions(){
 
@@ -476,8 +502,6 @@ async function loadTeacherQuestions(){
       return;
     }
 
-    // استخدام قاعدة بيانات التطبيق الثانوي
-    // حتى تُرسل طلبات المعلم بهويته الصحيحة.
     const snap = await teacherDb
       .collection("questions")
       .orderBy("createdAt","desc")
@@ -499,15 +523,14 @@ async function loadTeacherQuestions(){
       div.className = "item";
 
       const heading = document.createElement("strong");
-      heading.textContent =
-        q.studentName + " — " + q.className;
+      heading.textContent = (q.studentName || "طالب") + " — " + (q.className || "");
 
       const details = document.createElement("p");
       details.textContent =
-        q.subject + " / " + (q.lesson || "بدون تحديد درس");
+        (q.subject || "") + " / " + (q.lesson || "بدون تحديد درس");
 
       const question = document.createElement("p");
-      question.textContent = q.question;
+      question.textContent = q.question || "";
 
       const answer = document.createElement("textarea");
       answer.placeholder = "اكتب إجابة المعلم...";
@@ -537,12 +560,13 @@ async function loadTeacherQuestions(){
           return;
         }
 
+        save.disabled = true;
+
         try{
 
           const mode = visibility.value;
           const finalAnswer = answer.value.trim();
 
-          // تحديث السؤال من خلال حساب المعلم
           await teacherDb
             .collection("questions")
             .doc(doc.id)
@@ -551,12 +575,10 @@ async function loadTeacherQuestions(){
               answer: finalAnswer,
               visibility: mode,
               status: "answered",
-              answeredAt:
-                firebase.firestore.FieldValue.serverTimestamp()
+              answeredAt: firebase.firestore.FieldValue.serverTimestamp()
 
             });
 
-          // نشر نسخة عامة أو حذف النسخة العامة عند اختيار الخصوصية
           if(mode === "public"){
 
             await teacherDb
@@ -568,8 +590,7 @@ async function loadTeacherQuestions(){
                 lesson: q.lesson || "",
                 question: q.question,
                 answer: finalAnswer,
-                createdAt:
-                  firebase.firestore.FieldValue.serverTimestamp()
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
 
               });
 
@@ -589,6 +610,10 @@ async function loadTeacherQuestions(){
         }catch(error){
 
           teacherMessage("تعذر حفظ الإجابة: " + error.message);
+
+        }finally{
+
+          save.disabled = false;
         }
       };
 
@@ -610,28 +635,25 @@ async function loadTeacherQuestions(){
   }
 }
 
-// تحديث الأسئلة
+// تحديث أسئلة المعلم
 $("refreshQuestions").onclick = loadTeacherQuestions;
 
-// ===================================
-// سابعًا: خروج المعلم فقط
-// ===================================
+// =======================================
+// 7- تسجيل خروج المعلم فقط
+// =======================================
 
 $("teacherSignOut").onclick = async () => {
 
   try{
 
-    // تسجيل خروج المعلم من التطبيق الثانوي فقط
+    // لا نسجل خروج الطالب
     await teacherAuth.signOut();
 
     $("teacherPanel").classList.add("hidden");
     $("teacherLogin").classList.remove("hidden");
-
     $("teacherQuestions").innerHTML = "";
 
     teacherMessage("تم تسجيل خروج المعلم.");
-
-    // لا نلمس جلسة الطالب إطلاقًا
 
   }catch(error){
 
@@ -639,9 +661,9 @@ $("teacherSignOut").onclick = async () => {
   }
 };
 
-// ===================================
-// ثامنًا: استعادة واجهة المعلم عند فتح الموقع
-// ===================================
+// =======================================
+// 8- استعادة واجهة المعلم
+// =======================================
 
 teacherAuth.onAuthStateChanged(async user => {
 
