@@ -1,0 +1,328 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>اسأل أستاذك</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#14243c;--gold:#c49b52;--bg:#f4f6fa;--white:#fff;--muted:#718096}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Cairo,sans-serif;color:#253247}
+header{background:var(--navy);color:white;padding:22px 7%;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.logo{font-size:23px;font-weight:800}
+.logo span{color:var(--gold)}
+header small{color:#d6deea}
+main{max-width:1000px;margin:35px auto;padding:0 18px}
+.hero{text-align:center;margin-bottom:28px}
+.hero h1{color:var(--navy);font-size:30px;margin:0 0 8px}
+.hero p{color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.card{background:white;padding:25px;border-radius:17px;box-shadow:0 5px 25px #172b4d0c;border:1px solid #e9edf3}
+.card h2{font-size:20px;color:var(--navy);margin:0 0 18px}
+input,select,textarea{width:100%;padding:13px;margin:7px 0 13px;border:1px solid #dce2eb;border-radius:9px;font:inherit;background:#fff}
+textarea{min-height:125px;resize:vertical}
+label{font-size:14px;font-weight:700}
+button{border:0;border-radius:9px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:var(--navy);color:white;width:100%}
+.primary:hover{background:#203b60}
+.gold{background:var(--gold);color:#17243a}
+.secondary{background:#edf1f7;color:var(--navy)}
+.hidden{display:none!important}
+.notice{padding:12px;border-radius:9px;background:#f1f5f9;color:#42536b;margin:12px 0;font-size:14px}
+.status{font-size:14px;color:var(--muted);margin-top:12px}
+.item{border:1px solid #e5eaf1;border-radius:12px;padding:15px;margin:12px 0}
+.item p{white-space:pre-wrap;line-height:1.8}
+.item textarea{margin-bottom:8px}
+.tag{font-size:12px;background:#eef2f8;padding:4px 9px;border-radius:20px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{flex:1}
+footer{text-align:center;padding:25px;color:#8290a3;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">اسأل <span>أستاذك</span></div>
+ <small>معًا نحو فهم أفضل وتعلّم أعمق</small>
+</header>
+
+<main>
+<section class="hero">
+ <h1>مرحبًا بك في اسأل أستاذك</h1>
+ <p>اكتب سؤالك، وسيتولى معلمك مراجعته والرد عليك.</p>
+</section>
+
+<div class="grid">
+<section class="card" id="studentPanel">
+ <h2>✦ مساحة الطالب</h2>
+ <label>اسم الطالب</label>
+ <input id="studentName" placeholder="اكتب اسمك">
+ <label>الفصل</label>
+ <select id="studentClass">
+  <option value="">اختر الفصل</option>
+  <option>الأول الإعدادي</option>
+  <option>الثاني الإعدادي</option>
+  <option>الثالث الإعدادي</option>
+ </select>
+ <label>المادة</label>
+ <select id="subject">
+  <option>اللغة العربية</option>
+  <option>التربية الإسلامية</option>
+ </select>
+ <label>الدرس (اختياري)</label>
+ <input id="lesson" placeholder="اسم الدرس">
+ <label>سؤالك</label>
+ <textarea id="questionText" placeholder="اكتب سؤالك بالتفصيل..."></textarea>
+ <button class="primary" id="sendQuestion">إرسال السؤال</button>
+ <div class="status" id="studentStatus"></div>
+</section>
+
+<section class="card">
+ <h2>✦ متابعة أسئلتي</h2>
+ <p class="notice">ستظهر هنا أسئلتك وإجابات معلمك عند توفرها على الجهاز والحساب نفسيهما.</p>
+ <button class="primary" id="showMyQuestions">عرض أسئلتي</button>
+ <div id="myQuestions"></div>
+</section>
+</div>
+
+<section class="card" style="margin-top:22px">
+ <h2>✦ دخول المعلم</h2>
+ <div id="teacherLogin">
+  <label>البريد الإلكتروني</label>
+  <input id="teacherEmail" type="email" placeholder="البريد الإلكتروني">
+  <label>كلمة المرور</label>
+  <input id="teacherPassword" type="password" placeholder="كلمة المرور">
+  <button class="primary" id="teacherSignIn">دخول لوحة المعلم</button>
+ </div>
+ <div id="teacherPanel" class="hidden">
+  <div class="notice">لوحة إدارة الأسئلة الواردة</div>
+  <button class="secondary" id="refreshQuestions">تحديث الأسئلة</button>
+  <div id="teacherQuestions"></div>
+  <button class="secondary" id="teacherSignOut">تسجيل الخروج</button>
+ </div>
+ <div class="status" id="teacherStatus"></div>
+</section>
+</main>
+
+<footer>منصة اسأل أستاذك التعليمية © 2026</footer>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyB3A-xupdCnvgC_uQbPdsDW_LZ1txoNJh4",
+  authDomain: "ask-me-27-b70c9.firebaseapp.com",
+  projectId: "ask-me-27-b70c9",
+  storageBucket: "ask-me-27-b70c9.firebasestorage.app",
+  messagingSenderId: "920334761312",
+  appId: "1:920334761312:web:bf2274d97730150f8ab205",
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const $ = id => document.getElementById(id);
+let currentUser = null;
+
+function studentMessage(msg) {
+  $("studentStatus").textContent = msg;
+}
+function teacherMessage(msg) {
+  $("teacherStatus").textContent = msg;
+}
+
+// جلسة طالب مجهولة الهوية؛ لا تحتاج إلى بريد أو كلمة مرور
+async function startStudentSession() {
+  try {
+    if (!auth.currentUser) await auth.signInAnonymously();
+    currentUser = auth.currentUser;
+  } catch (e) {
+    studentMessage("يلزم تفعيل تسجيل الدخول المجهول من Firebase قبل إرسال الأسئلة.");
+  }
+}
+startStudentSession();
+
+$("sendQuestion").onclick = async () => {
+  const name = $("studentName").value.trim();
+  const className = $("studentClass").value;
+  const question = $("questionText").value.trim();
+
+  if (!name || !className || !question) {
+    studentMessage("من فضلك أدخل اسمك والفصل والسؤال.");
+    return;
+  }
+
+  try {
+    if (!auth.currentUser || !auth.currentUser.isAnonymous) {
+      await startStudentSession();
+    }
+    if (!auth.currentUser || !auth.currentUser.isAnonymous) {
+      throw new Error("تعذر إنشاء جلسة الطالب.");
+    }
+
+    await db.collection("questions").add({
+      studentUid: auth.currentUser.uid,
+      studentName: name,
+      className,
+      subject: $("subject").value,
+      lesson: $("lesson").value.trim(),
+      question,
+      answer: "",
+      visibility: "private",
+      status: "pending",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    studentMessage("تم إرسال سؤالك بنجاح. سيظهر رد المعلم عند مراجعته.");
+    $("questionText").value = "";
+    $("lesson").value = "";
+  } catch (e) {
+    studentMessage("تعذر الإرسال حاليًا: " + e.message);
+  }
+};
+
+$("showMyQuestions").onclick = async () => {
+  const user = auth.currentUser;
+  if (!user || !user.isAnonymous) {
+    $("myQuestions").textContent = "تعذر تحديد جلسة الطالب.";
+    return;
+  }
+  try {
+    const snap = await db.collection("questions")
+      .where("studentUid", "==", user.uid)
+      .get();
+
+    $("myQuestions").innerHTML = "";
+    if (snap.empty) {
+      $("myQuestions").textContent = "لا توجد أسئلة مسجلة في هذه الجلسة.";
+      return;
+    }
+    snap.forEach(doc => {
+      const q = doc.data();
+      const div = document.createElement("div");
+      div.className = "item";
+      const title = document.createElement("strong");
+      title.textContent = q.subject + " — " + q.className;
+      const question = document.createElement("p");
+      question.textContent = q.question;
+      const answer = document.createElement("p");
+      answer.textContent = q.answer
+        ? "إجابة المعلم: " + q.answer
+        : "السؤال قيد المراجعة.";
+      div.append(title, question, answer);
+      $("myQuestions").appendChild(div);
+    });
+  } catch (e) {
+    $("myQuestions").textContent = "تعذر عرض الأسئلة: " + e.message;
+  }
+};
+
+$("teacherSignIn").onclick = async () => {
+  try {
+    await auth.signInWithEmailAndPassword(
+      $("teacherEmail").value.trim(),
+      $("teacherPassword").value
+    );
+    if (auth.currentUser.isAnonymous) throw new Error("حساب غير صالح");
+    $("teacherLogin").classList.add("hidden");
+    $("teacherPanel").classList.remove("hidden");
+    teacherMessage("تم تسجيل الدخول.");
+    await loadTeacherQuestions();
+  } catch (e) {
+    teacherMessage("تعذر تسجيل الدخول. راجع البريد وكلمة المرور.");
+  }
+};
+
+async function loadTeacherQuestions() {
+  try {
+    const snap = await db.collection("questions")
+      .orderBy("createdAt", "desc").get();
+
+    $("teacherQuestions").innerHTML = "";
+    if (snap.empty) {
+      $("teacherQuestions").textContent = "لا توجد أسئلة حتى الآن.";
+      return;
+    }
+
+    snap.forEach(doc => {
+      const q = doc.data();
+      const div = document.createElement("div");
+      div.className = "item";
+
+      const heading = document.createElement("strong");
+      heading.textContent = q.studentName + " — " + q.className;
+      const details = document.createElement("p");
+      details.textContent = q.subject + " / " + (q.lesson || "بدون تحديد درس");
+      const question = document.createElement("p");
+      question.textContent = q.question;
+
+      const answer = document.createElement("textarea");
+      answer.placeholder = "اكتب إجابة المعلم...";
+      answer.value = q.answer || "";
+
+      const visibility = document.createElement("select");
+      visibility.innerHTML =
+        '<option value="private">إجابة خاصة للطالب</option>' +
+        '<option value="public">نشر السؤال والإجابة للجميع</option>';
+      visibility.value = q.visibility || "private";
+
+      const save = document.createElement("button");
+      save.className = "primary";
+      save.textContent = "حفظ الإجابة";
+
+      save.onclick = async () => {
+        if (!answer.value.trim()) {
+          teacherMessage("اكتب الإجابة أولًا.");
+          return;
+        }
+        try {
+          const mode = visibility.value;
+          await db.collection("questions").doc(doc.id).update({
+            answer: answer.value.trim(),
+            visibility: mode,
+            status: "answered",
+            answeredAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+
+          if (mode === "public") {
+            await db.collection("publicAnswers").doc(doc.id).set({
+              subject: q.subject,
+              lesson: q.lesson || "",
+              question: q.question,
+              answer: answer.value.trim(),
+              createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+          teacherMessage("تم حفظ الإجابة.");
+          await loadTeacherQuestions();
+        } catch (e) {
+          teacherMessage("تعذر الحفظ: " + e.message);
+        }
+      };
+
+      div.append(heading, details, question, answer, visibility, save);
+      $("teacherQuestions").appendChild(div);
+    });
+  } catch (e) {
+    teacherMessage("تعذر تحميل الأسئلة: " + e.message);
+  }
+}
+
+$("refreshQuestions").onclick = loadTeacherQuestions;
+
+$("teacherSignOut").onclick = async () => {
+  await auth.signOut();
+  $("teacherPanel").classList.add("hidden");
+  $("teacherLogin").classList.remove("hidden");
+  teacherMessage("تم تسجيل الخروج.");
+  startStudentSession();
+};
+</script>
+</body>
+</html>
